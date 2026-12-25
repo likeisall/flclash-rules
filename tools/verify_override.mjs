@@ -80,15 +80,26 @@ function validateOutput(label, out, { expectHasNonHk = true } = {}) {
     assert.equal(hkInAi.length, 0, `[${label}] AI 智能组混入了香港节点: ${hkInAi.join(", ")}`);
   }
 
-  // 4. 验证 Google Play / Android GMS 防全局规则与 DNS 优先级
+  // 4. 验证 Google Play / Android GMS 防全局规则、游戏商店默认代理与 DNS 优先级
   assert.ok(
     rules.includes("PROCESS-NAME,com.android.vending,💻 开发与谷歌"),
     `[${label}] 缺少 Android Play Store 包名直通规则`
   );
+  const gameGroup = groups.find((g) => g.name === "🎮 游戏平台");
+  assert.equal(
+    gameGroup?.proxies?.[0],
+    "⚡ 全局智能",
+    `[${label}] 游戏平台商店必须默认走代理(⚡ 全局智能)，下载 CDN 由 direct-custom 提前直连`
+  );
   const playIdx = rules.indexOf("RULE-SET,custom_google_play,💻 开发与谷歌");
+  const directIdx = rules.indexOf("RULE-SET,custom_direct,DIRECT");
+  const steamIdx = rules.indexOf("RULE-SET,steam,🎮 游戏平台");
   const cnIdx = rules.indexOf("RULE-SET,cn_domain,DIRECT");
   const adsIdx = rules.indexOf("RULE-SET,ads,REJECT");
-  assert.ok(playIdx >= 0 && playIdx < cnIdx && playIdx < adsIdx, `[${label}] custom_google_play 必须在 ads 与 cn_domain 之前`);
+  assert.ok(
+    playIdx >= 0 && playIdx < directIdx && directIdx < steamIdx && playIdx < cnIdx && playIdx < adsIdx,
+    `[${label}] 规则顺序必须满足 custom_google_play < custom_direct < steam/cn_domain`
+  );
   assert.ok(
     out.dns?.["nameserver-policy"]?.["+.xn--ngstr-lra8j.com"]?.[0]?.includes("dns.google"),
     `[${label}] xn--ngstr-lra8j.com 必须强制走远端 DNS`

@@ -41,3 +41,5 @@
 # === 海外 App 登录人机验证防卡死 ===
 +.recaptcha.net
 +.hcaptcha.com
+challenges.cloudflare.com
+

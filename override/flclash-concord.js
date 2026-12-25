@@ -270,7 +270,7 @@ function buildProxyGroups(proxies) {
     ),
     makeSelectGroup(
       "🎮 游戏平台",
-      uniqueList(["DIRECT", "⚡ 全局智能", ...activeRegionGroupNames])
+      uniqueList(["⚡ 全局智能", ...activeRegionGroupNames, "DIRECT"])
     ),
     makeSelectGroup(
       "🐟 漏网之鱼",
@@ -384,16 +384,31 @@ function buildRules() {
     "PROCESS-NAME,qbittorrent.exe,DIRECT",
     "PROCESS-NAME,BaiduNetdisk.exe,DIRECT",
     "PROCESS-NAME,Thunder.exe,DIRECT",
-    // 2b. Android Google Play 商店与 GMS 框架直通代理（无论 CDN 域名怎么变都不会被 cn 截胡）
+    // 2b. Android 国内核心高频 App 包名级直连（防误走代理、零 DNS 抖动、省电）
+    "PROCESS-NAME,com.tencent.mm,DIRECT",
+    "PROCESS-NAME,com.tencent.mobileqq,DIRECT",
+    "PROCESS-NAME,com.eg.android.AlipayGphone,DIRECT",
+    "PROCESS-NAME,tv.danmaku.bili,DIRECT",
+    "PROCESS-NAME,com.ss.android.ugc.aweme,DIRECT",
+    "PROCESS-NAME,com.xingin.xhs,DIRECT",
+    "PROCESS-NAME,com.taobao.taobao,DIRECT",
+    "PROCESS-NAME,com.jingdong.app.mall,DIRECT",
+    "PROCESS-NAME,com.sankuai.meituan,DIRECT",
+    "PROCESS-NAME,com.netease.cloudmusic,DIRECT",
+    "PROCESS-NAME,com.autonavi.minimap,DIRECT",
+    // 2c. Android Google Play 商店与 GMS 框架直通代理（无论 CDN 域名怎么变都不会被 cn 截胡）
     "PROCESS-NAME,com.android.vending,💻 开发与谷歌",
     "PROCESS-NAME,com.google.android.gms,💻 开发与谷歌",
     "PROCESS-NAME,com.google.android.gsf,💻 开发与谷歌",
-    // 2c. Android 高频海外 AI / 通讯 / 社区 App 包名兜底
+    // 2d. Android 高频海外 AI / 开发 / 通讯 / 社区 / 流媒体 App 包名兜底
     "PROCESS-NAME,com.google.android.apps.bard,🤖 AI 专用",
     "PROCESS-NAME,com.openai.chatgpt,🤖 AI 专用",
     "PROCESS-NAME,com.anthropic.claude,🤖 AI 专用",
+    "PROCESS-NAME,ai.perplexity.app.android,🤖 AI 专用",
+    "PROCESS-NAME,com.github.android,💻 开发与谷歌",
     "PROCESS-NAME,org.telegram.messenger,💬 即时通讯",
     "PROCESS-NAME,org.telegram.messenger.web,💬 即时通讯",
+    "PROCESS-NAME,com.google.android.youtube,🎬 流媒体",
     "PROCESS-NAME,com.discord,🚀 日常智能",
     "PROCESS-NAME,com.twitter.android,🚀 日常智能",
     "PROCESS-NAME,com.reddit.frontpage,🚀 日常智能",
@@ -503,6 +518,14 @@ function buildDnsConfig() {
       "+.tailscale.com",
       "+.msftconnecttest.com",
       "+.msftncsi.com",
+      "+.cmbchina.com",
+      "+.icbc.com.cn",
+      "+.ccb.com",
+      "+.abchina.com",
+      "+.boc.cn",
+      "+.alipay.com",
+      "+.alipayobjects.com",
+      "+.tenpay.com",
       "time.*.com",
       "time.*.gov",
       "time.*.edu.cn",

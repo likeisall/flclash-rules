@@ -28,6 +28,14 @@ steampipe.akamaized.net
 +.blzstatic.cn
 +.battlenet.com.cn
 egdownload.fastly-edge.com
++.download.epicgames.com
++.download2.epicgames.com
++.download3.epicgames.com
++.download4.epicgames.com
++.epicgames-download1.akamaized.net
++.fastly-download.epicgames.com
++.cloudflare.epicgamescdn.com
++.epicgames.cdn.cloudflare.net
 
 # === 国内开发镜像与包管理加速 ===
 +.npmmirror.com
