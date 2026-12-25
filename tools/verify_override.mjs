@@ -80,6 +80,24 @@ function validateOutput(label, out, { expectHasNonHk = true } = {}) {
     assert.equal(hkInAi.length, 0, `[${label}] AI 智能组混入了香港节点: ${hkInAi.join(", ")}`);
   }
 
+  // 4. 验证 Google Play / Android GMS 防全局规则与 DNS 优先级
+  assert.ok(
+    rules.includes("PROCESS-NAME,com.android.vending,💻 开发与谷歌"),
+    `[${label}] 缺少 Android Play Store 包名直通规则`
+  );
+  const playIdx = rules.indexOf("RULE-SET,custom_google_play,💻 开发与谷歌");
+  const cnIdx = rules.indexOf("RULE-SET,cn_domain,DIRECT");
+  const adsIdx = rules.indexOf("RULE-SET,ads,REJECT");
+  assert.ok(playIdx >= 0 && playIdx < cnIdx && playIdx < adsIdx, `[${label}] custom_google_play 必须在 ads 与 cn_domain 之前`);
+  assert.ok(
+    out.dns?.["nameserver-policy"]?.["+.xn--ngstr-lra8j.com"]?.[0]?.includes("dns.google"),
+    `[${label}] xn--ngstr-lra8j.com 必须强制走远端 DNS`
+  );
+  assert.ok(
+    out.dns?.["nameserver-policy"]?.["+.services.googleapis.cn"]?.[0]?.includes("dns.google"),
+    `[${label}] services.googleapis.cn 必须强制走远端 DNS`
+  );
+
   console.log(
     `PASS [${label}] proxies=${out.proxies.length}, groups=${groups.length}, providers=${Object.keys(providers).length}, rules=${rules.length}, aiPool=${smartAi.proxies.length}`
   );

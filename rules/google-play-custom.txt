@@ -1,0 +1,43 @@
+# Google Play 商店 / Android GMS / FCM / 验证码专属规则
+# 优先级严格高于 cn_domain 与 category-ads-all，并在 DNS 中强制走远端 DoH，
+# 彻底解决“手机规则模式下 Play 商店卡等待下载、必须开全局”的问题。
+
+# === Google Play 商店与 APK 分发 CDN（含 Punycode 域名） ===
++.play.google.com
++.play.googleapis.com
++.play-fe.googleapis.com
++.play-lh.googleusercontent.com
++.play-games.googleusercontent.com
++.play-apps-download.googleusercontent.com
++.xn--ngstr-lra8j.com
++.gvt1.com
++.gvt2.com
++.gvt3.com
++.dl.google.com
++.dl-ssl.google.com
+
+# === Android GMS / 账号 / 推送 (FCM) / 连通性检测 ===
++.android.clients.google.com
++.android.googleapis.com
++.services.googleapis.cn
++.googleapis.cn
++.gstatic.cn
++.mtalk.google.com
++.alt1-mtalk.google.com
++.alt2-mtalk.google.com
++.alt3-mtalk.google.com
++.alt4-mtalk.google.com
++.alt5-mtalk.google.com
++.alt6-mtalk.google.com
++.alt7-mtalk.google.com
++.alt8-mtalk.google.com
++.connectivitycheck.gstatic.com
++.connectivitycheck.android.com
++.clients3.google.com
++.clients4.google.com
++.firebaseinstallations.googleapis.com
++.fcm.googleapis.com
+
+# === 海外 App 登录人机验证防卡死 ===
++.recaptcha.net
++.hcaptcha.com

@@ -5,10 +5,11 @@ on:
     branches: [main]
     paths:
       - "rules/*.txt"
+      - "tools/build_rules.py"
       - ".github/workflows/build-mrs.yml"
   schedule:
-    # 每周一北京时间 04:00 定时重建验证一次
-    - cron: "0 20 * * 0"
+    # 每天北京时间 04:00 自动拉取上游活跃规则并重编 .mrs
+    - cron: "0 20 * * *"
   workflow_dispatch:
 
 permissions:
@@ -41,31 +42,10 @@ jobs:
           chmod +x mihomo
           ./mihomo -v
 
-      - name: Strip comments and compile rules/*.txt to dist/text & dist/mrs
+      - name: Merge upstream feeds and compile dist/text & dist/mrs
         run: |
           set -euo pipefail
-          mkdir -p dist/text dist/mrs
-          for src in rules/*.txt; do
-            base=$(basename "$src" .txt)
-            clean="dist/text/${base}.txt"
-            out_mrs="dist/mrs/${base}.mrs"
-
-            # 去除注释、空行、CRLF，并去重排序
-            sed 's/\r$//' "$src" \
-              | sed 's/#.*$//' \
-              | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' \
-              | grep -v '^$' \
-              | LC_ALL=C sort -u > "$clean"
-
-            count=$(wc -l < "$clean")
-            echo "Compiling ${base} (${count} rules) -> ${out_mrs}"
-            if [ "$count" -eq 0 ]; then
-              echo "Skipping empty rule file: ${base}"
-              continue
-            fi
-
-            ./mihomo convert-ruleset domain text "$clean" "$out_mrs"
-          done
+          python3 tools/build_rules.py --mihomo ./mihomo
           ls -lh dist/text dist/mrs
 
       - name: Commit compiled dist artifacts if changed
@@ -77,5 +57,5 @@ jobs:
             echo "No changes in dist/."
             exit 0
           fi
-          git commit -m "chore(rules): rebuild dist/mrs and dist/text [skip ci]"
+          git commit -m "chore(rules): daily cloud merge & rebuild dist/mrs [skip ci]"
           git push

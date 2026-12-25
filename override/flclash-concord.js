@@ -1,39 +1,38 @@
 /**
- * FlClash (Concord Core) 开发者全能版智能分流覆写脚本
+ * FlClash (Concord Core) 开发者全能版智能分流覆写脚本 v2
  *
  * 仓库: https://github.com/likeisall/flclash-rules
- * 适配: FlClash >= Concord 内核（原生支持 type: "smart" 智能策略组 & .mrs 规则集）
+ * 适配: FlClash (Concord Rust 内核，原生支持 type: "smart" 智能组、.mrs 规则集、Android/Windows 进程规则)
  *
- * 特点:
- *  1. 自动清洗机场公告/剩余流量/官网等无效伪节点，去重并保留有效链式代理 (dialer-proxy)
- *  2. 精准识别地区（优先解析链式出口与中英文地名，修正旗帜与地名错配节点）及高倍率标记
- *  3. 原生 type: "smart" 智能策略组：按站点自动选优、抽风无感切换
- *  4. AI 专组强制排除香港/大陆/俄罗斯节点，避免 Gemini / Antigravity / Claude / OpenAI 风控
- *  5. 兼容多机场大订阅与 4 节点自建 VPS 小订阅，动态裁剪空地区组，绝不报错
- *  6. 社区 .mrs 每日自动追新 + 个人托管 .mrs 每小时自动同步，多端零手工维护
+ * 核心特性:
+ *  1. 彻底根治手机 Google Play 商店规则模式卡下载：
+ *     - Android 包名直通 (com.android.vending / com.google.android.gms / com.google.android.gsf)
+ *     - Play CDN (xn--ngstr-lra8j.com / gvt1~3.com / services.googleapis.cn 等) 提权到 cn_domain 之前
+ *     - DNS 强制远端 DoH 解析上述域名，防止国内 DNS 劫持返回不可用国内 IP
+ *     - 可选阻断 Google 下载/视频 QUIC (UDP 443) 自动回落 TCP HTTPS，避免校园网/弱 UDP 节点卡转圈
+ *  2. 智能清洗机场伪节点/公告节点，保留有效链式代理 (dialer-proxy) 并按最终出口归类
+ *  3. 原生 type: "smart" 策略组：日常组优先低倍率节点；AI 专组严格排除香港/大陆/俄罗斯节点
+ *  4. 兼容多地区机场与 4 节点小 VPS，动态裁剪空地区组，绝不报错
+ *  5. 云端每日自动聚合上游新规则 + 个人 .mrs 每小时热更新，电脑和手机完全零本机维护
  *
- * 重要提示（FlClash 客户端设置）:
- *  - 在「网络 -> 覆写项」中请保持 DNS 与 TUN 覆写为空，避免覆盖本脚本内置的防 DNS 泄露方案。
+ * 客户端设置提醒:
+ *  - FlClash「网络 -> 覆写项」中的 DNS 与 TUN 覆写请保持留空，以免覆盖脚本防 DNS 泄露配置。
  */
 
 // ==================== 用户可调配置 ====================
 
-// 个人规则集仓库地址（支持切换为 jsDelivr 或自建加速镜像）
 const CUSTOM_REPO = "likeisall/flclash-rules";
 const CUSTOM_BRANCH = "main";
-// 个人规则格式: "mrs" (推荐，由 GitHub Actions 自动编译) 或 "text" (纯文本回退)
-const CUSTOM_FORMAT = "mrs";
+const CUSTOM_FORMAT = "mrs"; // "mrs" (推荐) 或 "text"
+const GH_PROXY_PREFIX = ""; // 如拉取慢可改为 "https://ghfast.top/"
 
-// 设为 "" 使用直连 GitHub Raw，若拉取规则慢可改为 "https://ghfast.top/" 等前缀
-const GH_PROXY_PREFIX = "";
-
-// 是否启用去广告规则（已内置防误杀白名单）
 const ENABLE_ADBLOCK = true;
-
-// 日常「⚡ 全局智能」组是否优先排除 >=2x 高倍率节点（当低倍率节点 >= 2 个时生效）
 const PREFER_LOW_RATE_FOR_DAILY = true;
 
-// 节点测速基准 URL 与检测间隔（秒）
+// 阻断 Google Play 下载 CDN 与 YouTube 视频的 UDP 443 (QUIC)，强制回落稳定 TCP HTTPS
+// 不影响语音通话、游戏联机或 Hysteria2 代理外层传输
+const FORCE_TCP_FOR_GOOGLE_DOWNLOAD = true;
+
 const HEALTH_CHECK_URL = "https://www.gstatic.com/generate_204";
 const HEALTH_CHECK_INTERVAL = 300;
 
@@ -61,11 +60,9 @@ function metaGeoip(name) {
 const SPAM_NODE_REGEX =
   /剩余|流量|到期|重置|过期|官网|网址|建议|套餐|客服|通知|公告|群组|频道|更新|订阅|失联|防丢失|放丢失|地址|教程|邀请|返利|工单|续费|expire|traffic|reset|website|official|notice|status/i;
 
-// 识别 >= 2x 高倍率节点（例如 "2x", "【2x】", "3.5x", "2倍"；不误伤 "1x", "0.5x"）
 const HIGH_RATE_REGEX =
   /(?:^|[^\d.])([2-9](?:\.\d+)?|[1-9]\d+(?:\.\d+)?)\s*(?:x|X|倍)(?:$|[^\w])/;
 
-// AI 风控地区排除正则（香港、澳门、中国大陆、俄罗斯）
 const AI_BLOCKED_REGION_REGEX =
   /香港|港|澳门|中国|大陆|回国|俄罗斯|莫斯科|HK|Hong\s*Kong|MO|Macau|CN|China|RU|Russia|🇭🇰|🇲🇴|🇨🇳|🇷🇺/i;
 
@@ -114,10 +111,6 @@ const REGION_DEFS = [
   },
 ];
 
-/**
- * 提取用于归类的节点有效名：
- * 若是链式代理（如 "链式-AWS东京Hy2→新加坡"），按最终出口段（箭头后）归类。
- */
 function getExitLabel(name) {
   const arrowParts = name.split(/→|->|=>/);
   if (arrowParts.length > 1) {
@@ -129,17 +122,14 @@ function getExitLabel(name) {
 
 function classifyRegion(proxyName) {
   const exitLabel = getExitLabel(proxyName);
-  // 1) 优先按显式文字地区匹配（避免类似 "🇯🇵【亚洲】新加坡02" 旗帜错配）
   for (const def of REGION_DEFS) {
     if (def.textRegex.test(exitLabel)) return def.key;
   }
-  // 2) 若链式尾部没写地区，再查完整节点名文字
   if (exitLabel !== proxyName) {
     for (const def of REGION_DEFS) {
       if (def.textRegex.test(proxyName)) return def.key;
     }
   }
-  // 3) 最后回退到国旗 emoji
   for (const def of REGION_DEFS) {
     if (def.flagRegex.test(proxyName)) return def.key;
   }
@@ -148,7 +138,6 @@ function classifyRegion(proxyName) {
 
 function isAiSafeProxy(proxyName) {
   const exitLabel = getExitLabel(proxyName);
-  // 先看出口文字是否明确属于非受限地区（防止 "🇯🇵【亚洲】新加坡02" 或链式节点误判）
   const region = classifyRegion(proxyName);
   if (region === "HK") return false;
   if (["SG", "JP", "US", "TW", "KR", "EU"].includes(region)) {
@@ -171,7 +160,6 @@ function cleanProxies(rawProxies) {
     seen.add(name);
 
     const p = Object.assign({}, item, { name });
-    // 为支持 TLS 指纹的协议补全 chrome 指纹（若订阅未指定）
     const pType = String(p.type || "").toLowerCase();
     if (
       (pType === "vless" || pType === "vmess" || pType === "trojan") &&
@@ -182,7 +170,6 @@ function cleanProxies(rawProxies) {
     cleaned.push(p);
   }
 
-  // 保护有效链式代理：仅当 dialer-proxy 指向已不存在的节点时才移除该字段
   const validNames = new Set(cleaned.map((p) => p.name));
   for (const p of cleaned) {
     if (p["dialer-proxy"] && !validNames.has(p["dialer-proxy"])) {
@@ -224,7 +211,6 @@ function buildProxyGroups(proxies) {
   const dailyPool =
     PREFER_LOW_RATE_FOR_DAILY && lowRateNames.length >= 2 ? lowRateNames : allNames;
 
-  // 按地区分组
   const regionBuckets = {};
   for (const def of REGION_DEFS) regionBuckets[def.key] = [];
   const otherBucket = [];
@@ -241,7 +227,6 @@ function buildProxyGroups(proxies) {
     regionBuckets.EU.push(...otherBucket);
   }
 
-  // 生成非空地区 Smart 组
   const regionGroups = [];
   const activeRegionGroupNames = [];
   const aiSafeRegionGroupNames = [];
@@ -257,11 +242,9 @@ function buildProxyGroups(proxies) {
     }
   }
 
-  // AI 洁净节点池（严格排除香港/大陆/俄罗斯；若极端情况下全是香港节点则回退全量防报错）
   const aiSafeNames = allNames.filter(isAiSafeProxy);
   const aiPool = aiSafeNames.length > 0 ? aiSafeNames : allNames;
 
-  // 1. 顶层场景选择组 + 核心 Smart 组
   const coreGroups = [
     makeSelectGroup(
       "🚀 日常智能",
@@ -299,7 +282,7 @@ function buildProxyGroups(proxies) {
   return [...coreGroups, ...regionGroups];
 }
 
-// ==================== Rule Providers（社区 .mrs + 个人托管 .mrs） ====================
+// ==================== Rule Providers（云端聚合 .mrs + 上游 .mrs） ====================
 
 function buildRuleProviders() {
   const customFmt = CUSTOM_FORMAT === "mrs" ? "mrs" : "text";
@@ -333,8 +316,9 @@ function buildRuleProviders() {
   });
 
   const providers = {
-    // 个人持续维护规则集（每小时自动同步）
+    // 个人 + 云端每日聚合规则集（每小时自动同步）
     custom_direct: customProvider("direct-custom"),
+    custom_google_play: customProvider("google-play-custom"),
     custom_ai: customProvider("ai-custom"),
     custom_dev: customProvider("dev-custom"),
     custom_proxy: customProvider("proxy-custom"),
@@ -352,6 +336,7 @@ function buildRuleProviders() {
     anthropic: mrsDomain("anthropic"),
     google_gemini: mrsDomain("google-gemini"),
 
+    google_play: mrsDomain("google-play"),
     github: mrsDomain("github"),
     google_domain: mrsDomain("google"),
     google_ip: mrsIp("google"),
@@ -393,63 +378,93 @@ function buildRules() {
     "IP-CIDR6,fc00::/7,DIRECT,no-resolve",
     "IP-CIDR6,fe80::/10,DIRECT,no-resolve",
 
-    // 2. 进程级直连保护（多线程下载器 / BT / 网盘，防大流量误耗代理）
+    // 2. 进程 / Android 包名级直通规则（彻底告别规则模式下被迫开全局）
+    // 2a. Windows 大流量下载器强制直连省流量
     "PROCESS-NAME,NeatDM.exe,DIRECT",
     "PROCESS-NAME,qbittorrent.exe,DIRECT",
     "PROCESS-NAME,BaiduNetdisk.exe,DIRECT",
     "PROCESS-NAME,Thunder.exe,DIRECT",
+    // 2b. Android Google Play 商店与 GMS 框架直通代理（无论 CDN 域名怎么变都不会被 cn 截胡）
+    "PROCESS-NAME,com.android.vending,💻 开发与谷歌",
+    "PROCESS-NAME,com.google.android.gms,💻 开发与谷歌",
+    "PROCESS-NAME,com.google.android.gsf,💻 开发与谷歌",
+    // 2c. Android 高频海外 AI / 通讯 / 社区 App 包名兜底
+    "PROCESS-NAME,com.google.android.apps.bard,🤖 AI 专用",
+    "PROCESS-NAME,com.openai.chatgpt,🤖 AI 专用",
+    "PROCESS-NAME,com.anthropic.claude,🤖 AI 专用",
+    "PROCESS-NAME,org.telegram.messenger,💬 即时通讯",
+    "PROCESS-NAME,org.telegram.messenger.web,💬 即时通讯",
+    "PROCESS-NAME,com.discord,🚀 日常智能",
+    "PROCESS-NAME,com.twitter.android,🚀 日常智能",
+    "PROCESS-NAME,com.reddit.frontpage,🚀 日常智能",
+  ];
 
-    // 3. 个人最高优先级自定义规则（校园网 / Steam&Epic CDN / Antigravity AI / Dev / 小众代理）
+  // 3. Google Play 下载 CDN 与 YouTube 视频阻断内层 QUIC，强制回落稳定 TCP HTTPS
+  if (FORCE_TCP_FOR_GOOGLE_DOWNLOAD) {
+    rules.push(
+      "AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,xn--ngstr-lra8j.com)),REJECT",
+      "AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,gvt1.com)),REJECT",
+      "AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,gvt2.com)),REJECT",
+      "AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,googlevideo.com)),REJECT"
+    );
+  }
+
+  rules.push(
+    // 4. Google Play / GMS 域名最高优先直通（压在 direct-custom、ads、cn_domain 之前防误伤）
+    "RULE-SET,custom_google_play,💻 开发与谷歌",
+    "RULE-SET,google_play,💻 开发与谷歌",
+
+    // 5. 个人与云端聚合自定义规则
     "RULE-SET,custom_direct,DIRECT",
     "RULE-SET,custom_ai,🤖 AI 专用",
     "RULE-SET,custom_dev,💻 开发与谷歌",
     "RULE-SET,custom_proxy,🚀 日常智能",
 
-    // 4. 去广告防误杀白名单 -> 去广告拦截
-    "RULE-SET,custom_reject_whitelist,DIRECT",
-  ];
+    // 6. 去广告防误杀白名单 -> 去广告拦截
+    "RULE-SET,custom_reject_whitelist,DIRECT"
+  );
 
   if (ENABLE_ADBLOCK) {
     rules.push("RULE-SET,ads,REJECT");
   }
 
   rules.push(
-    // 5. AI 上游规则集（强锁非港洁净 AI 组）
+    // 7. AI 上游规则集（强锁非港洁净 AI 组）
     "RULE-SET,google_gemini,🤖 AI 专用",
     "RULE-SET,openai,🤖 AI 专用",
     "RULE-SET,anthropic,🤖 AI 专用",
     "RULE-SET,ai_global,🤖 AI 专用",
 
-    // 6. 开发、谷歌与学术文献
+    // 8. 开发、谷歌与学术文献
     "RULE-SET,github,💻 开发与谷歌",
     "RULE-SET,scholar,💻 开发与谷歌",
     "RULE-SET,youtube,🎬 流媒体",
     "RULE-SET,netflix,🎬 流媒体",
     "RULE-SET,google_domain,💻 开发与谷歌",
 
-    // 7. 即时通讯
+    // 9. 即时通讯
     "RULE-SET,telegram_domain,💬 即时通讯",
     "RULE-SET,telegram_ip,💬 即时通讯,no-resolve",
 
-    // 8. 游戏平台（CN 下载已直连，其余走「🎮 游戏平台」默认直连可一键切代理）
+    // 10. 游戏平台（CN 下载已由 direct-custom + games-cn 直连，商店页默认直连可一键切代理）
     "RULE-SET,steam_cn,DIRECT",
     "RULE-SET,steam,🎮 游戏平台",
     "RULE-SET,epicgames,🎮 游戏平台",
 
-    // 9. 国内高频服务直连
+    // 11. 国内高频服务直连
     "RULE-SET,bilibili,DIRECT",
     "RULE-SET,microsoft_cn,DIRECT",
     "RULE-SET,apple_cn,DIRECT",
     "RULE-SET,cn_domain,DIRECT",
 
-    // 10. 已知海外域名走日常智能
+    // 12. 已知海外域名走日常智能
     "RULE-SET,geolocation_not_cn,🚀 日常智能",
 
-    // 11. IP 段兜底判断（no-resolve 避免提前触发本地 DNS 解析泄露）
+    // 13. IP 段兜底判断（no-resolve 避免提前触发本地 DNS 解析泄露）
     "RULE-SET,google_ip,💻 开发与谷歌,no-resolve",
     "RULE-SET,cn_ip,DIRECT,no-resolve",
 
-    // 12. 最终兜底
+    // 14. 最终兜底
     "MATCH,🐟 漏网之鱼"
   );
 
@@ -510,6 +525,20 @@ function buildDnsConfig() {
     "direct-nameserver": domesticDns,
     nameserver: remoteDns,
     "nameserver-policy": {
+      // 显式锁定 Google Play / GMS / .googleapis.cn 走远端 DNS，防止国内 DNS 返回不可用国内 IP
+      "+.xn--ngstr-lra8j.com": remoteDns,
+      "+.gvt1.com": remoteDns,
+      "+.gvt2.com": remoteDns,
+      "+.gvt3.com": remoteDns,
+      "+.dl.google.com": remoteDns,
+      "+.services.googleapis.cn": remoteDns,
+      "+.googleapis.cn": remoteDns,
+      "+.gstatic.cn": remoteDns,
+      "+.play.googleapis.com": remoteDns,
+      "+.android.clients.google.com": remoteDns,
+      "+.mtalk.google.com": remoteDns,
+      "rule-set:custom_google_play,google_play,custom_ai": remoteDns,
+      // 国内与校园网走国内 DoH
       "rule-set:private_domain,cn_domain,custom_direct,microsoft_cn,apple_cn,steam_cn,bilibili":
         domesticDns,
       "+.tust.edu.cn": domesticDns,
@@ -547,7 +576,6 @@ function main(config) {
 
   const cleanedProxies = cleanProxies(config.proxies);
   if (cleanedProxies.length === 0) {
-    // 若订阅异常无可用节点，原样返回避免清空用户配置
     return config;
   }
 

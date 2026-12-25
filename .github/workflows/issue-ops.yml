@@ -1,0 +1,166 @@
+name: Issue Rule Ops Bot
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  process-rule-issue:
+    # 安全硬门禁：仅仓库所有者 (likeisall) 提交的 Issue 才允许自动修改规则
+    if: github.event.issue.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Parse issue commands and update rules/*.txt
+        id: apply
+        env:
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+
+          RULE_MAP = {
+              "direct": Path("rules/direct-custom.txt"),
+              "ai": Path("rules/ai-custom.txt"),
+              "dev": Path("rules/dev-custom.txt"),
+              "proxy": Path("rules/proxy-custom.txt"),
+              "play": Path("rules/google-play-custom.txt"),
+              "google-play": Path("rules/google-play-custom.txt"),
+              "whitelist": Path("rules/reject-whitelist.txt"),
+          }
+
+          DOMAIN_RE = re.compile(
+              r"^(\+\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$"
+          )
+          PRIVACY_RE = re.compile(
+              r"(\.duckdns\.org$|\.workers\.dev$|\.pages\.dev$|\.trycloudflare\.com$|\.ts\.net$|pokemon|^sub[-.])",
+              re.I,
+          )
+          CMD_RE = re.compile(
+              r"^\s*(direct|ai|dev|proxy|play|google-play|whitelist|remove)\s*[:：]\s*(.+?)\s*$",
+              re.I,
+          )
+
+          text = (os.environ.get("ISSUE_TITLE") or "") + "\n" + (os.environ.get("ISSUE_BODY") or "")
+          applied, skipped, rejected = [], [], []
+
+          for raw_line in text.splitlines():
+              m = CMD_RE.match(raw_line)
+              if not m:
+                  continue
+              action = m.group(1).lower()
+              tokens = re.split(r"[\s,，]+", m.group(2).strip())
+              for tok in tokens:
+                  tok = tok.strip().lower()
+                  if not tok:
+                      continue
+                  # 若未写 +. 且不是精确标记，默认按域名校验
+                  if not DOMAIN_RE.match(tok):
+                      rejected.append(f"`{tok}` (格式无效)")
+                      continue
+                  bare = tok[2:] if tok.startswith("+.") else tok
+                  if action != "remove" and PRIVACY_RE.search(bare):
+                      rejected.append(f"`{tok}` (疑似私有域名，已拦截防公开泄露)")
+                      continue
+
+                  if action == "remove":
+                      removed_any = False
+                      for path in set(RULE_MAP.values()):
+                          lines = path.read_text(encoding="utf-8").splitlines()
+                          new_lines = [l for l in lines if l.split("#", 1)[0].strip().lower() != tok]
+                          if len(new_lines) != len(lines):
+                              path.write_text("\n".join(new_lines) + "\n", encoding="utf-8", newline="\n")
+                              applied.append(f"- 移除 `{tok}` (from `{path.name}`)")
+                              removed_any = True
+                      if not removed_any:
+                          skipped.append(f"`{tok}` (未找到)")
+                  else:
+                      target = RULE_MAP[action]
+                      existing = {
+                          l.split("#", 1)[0].strip().lower()
+                          for l in target.read_text(encoding="utf-8").splitlines()
+                          if l.split("#", 1)[0].strip()
+                      }
+                      if tok in existing:
+                          skipped.append(f"`{tok}` (已存在于 `{target.name}`)")
+                      else:
+                          with target.open("a", encoding="utf-8", newline="\n") as f:
+                              f.write(f"{tok}\n")
+                          applied.append(f"- 新增 `{tok}` -> `{target.name}`")
+
+          summary_lines = []
+          if applied:
+              summary_lines.append("### ✅ 已自动更新规则并重新编译 `.mrs`")
+              summary_lines.extend(applied)
+          if skipped:
+              summary_lines.append("\n### ⏭️ 已跳过")
+              summary_lines.extend(f"- {s}" for s in skipped)
+          if rejected:
+              summary_lines.append("\n### ⚠️ 已拦截")
+              summary_lines.extend(f"- {r}" for r in rejected)
+          if not (applied or skipped or rejected):
+              summary_lines.append(
+                  "未识别到规则指令。请在标题或正文每行写一条指令，例如：\n"
+                  "```text\n"
+                  "ai: +.new-ai.com\n"
+                  "play: +.new-google-cdn.com\n"
+                  "direct: +.some-cn-cdn.com\n"
+                  "proxy: +.some-site.com\n"
+                  "remove: +.old-site.com\n"
+                  "```"
+              )
+
+          Path("/tmp/issue_reply.md").write_text("\n".join(summary_lines) + "\n", encoding="utf-8")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"changed={'true' if applied else 'false'}\n")
+          PY
+
+      - name: Download mihomo and rebuild dist/mrs immediately
+        if: steps.apply.outputs.changed == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          RELEASE_JSON=$(curl -fsSL \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            https://api.github.com/repos/MetaCubeX/mihomo/releases/latest)
+          TAG=$(echo "$RELEASE_JSON" | jq -r '.tag_name')
+          URL=$(echo "$RELEASE_JSON" | jq -r --arg tag "$TAG" '
+            (.assets[] | select(.name == "mihomo-linux-amd64-\($tag).gz") | .browser_download_url)
+            // (.assets[] | select(.name == "mihomo-linux-amd64-compatible-\($tag).gz") | .browser_download_url)
+          ' | head -n 1)
+          curl -fsSL "$URL" -o mihomo.gz
+          gunzip -f mihomo.gz
+          chmod +x mihomo
+          python3 tools/build_rules.py --mihomo ./mihomo
+
+      - name: Commit & push rules + dist
+        if: steps.apply.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rules/ dist/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(rules): apply issue #${{ github.event.issue.number }} & rebuild dist/mrs [skip ci]"
+            git push
+          fi
+
+      - name: Comment and close issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          CHANGED: ${{ steps.apply.outputs.changed }}
+        run: |
+          gh issue comment "$ISSUE_NUMBER" --body-file /tmp/issue_reply.md
+          if [ "$CHANGED" = "true" ]; then
+            gh issue close "$ISSUE_NUMBER" --reason completed
+          fi
