@@ -161,11 +161,19 @@ function cleanProxies(rawProxies) {
 
     const p = Object.assign({}, item, { name });
     const pType = String(p.type || "").toLowerCase();
+    // 1) 为支持 TLS 指纹的 TCP 代理补全 chrome 指纹（若订阅未指定）
     if (
       (pType === "vless" || pType === "vmess" || pType === "trojan") &&
       !p["client-fingerprint"]
     ) {
       p["client-fingerprint"] = "chrome";
+    }
+    // 2) 为原生 UDP/QUIC 协议显式开启 udp: true（兼容自建 Hy2/TUIC 未写 udp 字段的情况）
+    if (
+      (pType === "hysteria2" || pType === "hysteria" || pType === "tuic" || pType === "wireguard") &&
+      p.udp === undefined
+    ) {
+      p.udp = true;
     }
     cleaned.push(p);
   }
@@ -245,41 +253,77 @@ function buildProxyGroups(proxies) {
   const aiSafeNames = allNames.filter(isAiSafeProxy);
   const aiPool = aiSafeNames.length > 0 ? aiSafeNames : allNames;
 
+  // 按传输协议特性动态构建协议 Smart 组（仅当存在多协议或 IPv6 节点时生成，绝不建空组）
+  const tcpStableNames = proxies
+    .filter((p) => ["vless", "trojan", "vmess", "anytls", "naive"].includes(String(p.type || "").toLowerCase()))
+    .map((p) => p.name);
+  const udpFastNames = proxies
+    .filter((p) => ["hysteria2", "hysteria", "tuic"].includes(String(p.type || "").toLowerCase()))
+    .map((p) => p.name);
+  const ipv6Names = allNames.filter((n) => /(?:^|[^\w])(?:ipv6|v6)(?:$|[^\w\d])/i.test(n));
+
+  const protocolGroups = [];
+  const protocolGroupNames = [];
+  const hasTcpGroup = tcpStableNames.length > 0 && tcpStableNames.length < allNames.length;
+  const hasUdpGroup = udpFastNames.length > 0 && udpFastNames.length < allNames.length;
+  const hasIpv6Group = ipv6Names.length > 0;
+
+  if (hasTcpGroup) {
+    protocolGroups.push(makeSmartGroup("🛡️ TCP 稳态", tcpStableNames));
+    protocolGroupNames.push("🛡️ TCP 稳态");
+  }
+  if (hasUdpGroup) {
+    protocolGroups.push(makeSmartGroup("⚡ UDP 极速", udpFastNames));
+    protocolGroupNames.push("⚡ UDP 极速");
+  }
+  if (hasIpv6Group) {
+    protocolGroups.push(makeSmartGroup("🌐 IPv6 专线", ipv6Names));
+    protocolGroupNames.push("🌐 IPv6 专线");
+  }
+
+  // AI 专用备选协议组仅保留不含香港节点的稳态集合
+  const aiSafeTcpNames = tcpStableNames.filter(isAiSafeProxy);
+  const aiTcpGroupName =
+    aiSafeTcpNames.length > 0 && aiSafeTcpNames.length < aiPool.length ? "🤖 AI 稳态(TCP)" : null;
+  if (aiTcpGroupName) {
+    protocolGroups.push(makeSmartGroup(aiTcpGroupName, aiSafeTcpNames));
+  }
+
   const coreGroups = [
     makeSelectGroup(
       "🚀 日常智能",
-      uniqueList(["⚡ 全局智能", ...activeRegionGroupNames, "🎯 手动选节点", "DIRECT"])
+      uniqueList(["⚡ 全局智能", ...protocolGroupNames, ...activeRegionGroupNames, "🎯 手动选节点", "DIRECT"])
     ),
     makeSmartGroup("⚡ 全局智能", dailyPool),
     makeSelectGroup(
       "🤖 AI 专用",
-      uniqueList(["🤖 AI 智能", ...aiSafeRegionGroupNames, "🎯 手动选节点"])
+      uniqueList(["🤖 AI 智能", aiTcpGroupName, ...aiSafeRegionGroupNames, "🎯 手动选节点"])
     ),
     makeSmartGroup("🤖 AI 智能", aiPool),
     makeSelectGroup(
       "💻 开发与谷歌",
-      uniqueList(["⚡ 全局智能", "🤖 AI 智能", ...activeRegionGroupNames, "DIRECT"])
+      uniqueList(["⚡ 全局智能", "🤖 AI 智能", ...protocolGroupNames, ...activeRegionGroupNames, "DIRECT"])
     ),
     makeSelectGroup(
       "💬 即时通讯",
-      uniqueList(["⚡ 全局智能", ...activeRegionGroupNames, "🎯 手动选节点"])
+      uniqueList(["⚡ 全局智能", hasTcpGroup ? "🛡️ TCP 稳态" : null, ...activeRegionGroupNames, "🎯 手动选节点"])
     ),
     makeSelectGroup(
       "🎬 流媒体",
-      uniqueList(["⚡ 全局智能", ...activeRegionGroupNames, "DIRECT"])
+      uniqueList([hasUdpGroup ? "⚡ UDP 极速" : null, "⚡ 全局智能", hasIpv6Group ? "🌐 IPv6 专线" : null, ...activeRegionGroupNames, "DIRECT"])
     ),
     makeSelectGroup(
       "🎮 游戏平台",
-      uniqueList(["⚡ 全局智能", ...activeRegionGroupNames, "DIRECT"])
+      uniqueList(["⚡ 全局智能", ...protocolGroupNames, ...activeRegionGroupNames, "DIRECT"])
     ),
     makeSelectGroup(
       "🐟 漏网之鱼",
-      uniqueList(["🚀 日常智能", "DIRECT", "⚡ 全局智能", ...activeRegionGroupNames])
+      uniqueList(["🚀 日常智能", "DIRECT", "⚡ 全局智能", ...protocolGroupNames, ...activeRegionGroupNames])
     ),
     makeSelectGroup("🎯 手动选节点", allNames),
   ];
 
-  return [...coreGroups, ...regionGroups];
+  return [...coreGroups, ...protocolGroups, ...regionGroups];
 }
 
 // ==================== Rule Providers（云端聚合 .mrs + 上游 .mrs） ====================
@@ -603,6 +647,7 @@ function main(config) {
   }
 
   config.proxies = cleanedProxies;
+  config.ipv6 = true;
   config["proxy-groups"] = buildProxyGroups(cleanedProxies);
   config["rule-providers"] = buildRuleProviders();
   config.rules = buildRules();

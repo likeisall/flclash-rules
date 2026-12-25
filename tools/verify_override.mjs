@@ -148,16 +148,23 @@ assert.ok(
   "日常智能组不应误伤 1x 节点"
 );
 
-// === Case 2: 4 节点单地区自建 VPS ===
+// === Case 2: 4 节点单地区自建 VPS（含 VLESS Reality + Hy2 + IPv6） ===
 const smallVpsCase = runOverride({
   proxies: [
-    { name: "JP-Azure-VLESS-IPv4", type: "vless", server: "a.invalid", port: 443 },
-    { name: "JP-Azure-VLESS-IPv6", type: "vless", server: "b.invalid", port: 443 },
-    { name: "JP-Azure-Hy2-IPv4", type: "hysteria2", server: "c.invalid", port: 443 },
-    { name: "JP-Azure-Hy2-IPv6", type: "hysteria2", server: "d.invalid", port: 443 },
+    { name: "JP-Azure-VLESS-IPv4", type: "vless", server: "a.invalid", port: 443, flow: "xtls-rprx-vision", "reality-opts": { "public-key": "test" } },
+    { name: "JP-Azure-VLESS-IPv6", type: "vless", server: "b.invalid", port: 443, flow: "xtls-rprx-vision", "reality-opts": { "public-key": "test" } },
+    { name: "JP-Azure-Hy2-IPv4", type: "hysteria2", server: "c.invalid", port: 30000, ports: "30000-30500" },
+    { name: "JP-Azure-Hy2-IPv6", type: "hysteria2", server: "d.invalid", port: 30000, ports: "30000-30500" },
   ],
 });
 validateOutput("4节点单地区VPS", smallVpsCase);
+assert.equal(smallVpsCase.ipv6, true, "顶层 ipv6 必须开启以支持 V6/IPv6 节点");
+const hy2Node = smallVpsCase.proxies.find((p) => p.name === "JP-Azure-Hy2-IPv4");
+assert.equal(hy2Node.udp, true, "hysteria2 节点应自动补全 udp: true");
+assert.equal(hy2Node.ports, "30000-30500", "hysteria2 端口跳跃字段必须完整保留");
+assert.ok(smallVpsCase["proxy-groups"].some((g) => g.name === "🛡️ TCP 稳态"), "混合协议应生成 TCP 稳态组");
+assert.ok(smallVpsCase["proxy-groups"].some((g) => g.name === "⚡ UDP 极速"), "混合协议应生成 UDP 极速组");
+assert.ok(smallVpsCase["proxy-groups"].some((g) => g.name === "🌐 IPv6 专线"), "含 IPv6 节点应生成 IPv6 专线组");
 assert.equal(
   smallVpsCase["proxy-groups"].some((g) => g.name === "🇭🇰 香港节点"),
   false,
