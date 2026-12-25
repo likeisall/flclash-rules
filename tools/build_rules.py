@@ -203,7 +203,7 @@ def main() -> int:
         if args.mihomo:
             out_mrs = DIST_MRS_DIR / f"{base}.mrs"
             subprocess.run(
-                [str(args.mihomo), "convert-ruleset", "domain", "text", str(out_txt), str(out_mrs)],
+                [str(args.mihomo.resolve()), "convert-ruleset", "domain", "text", str(out_txt), str(out_mrs)],
                 check=True,
             )
 
