@@ -1,0 +1,69 @@
+# AI 与智能编程助手专属规则（强制走非港/非俄洁净 AI-Smart 组）
+# 语法：+.example.com 匹配主域名及子域名；example.com 精确匹配
+
+# === Google AI / Gemini / Antigravity / Code Assist ===
++.aistudio.google.com
++.generativelanguage.googleapis.com
++.alkalimakersuite-pa.clients6.google.com
++.makersuite.google.com
++.gemini.google.com
++.deepmind.com
++.deepmind.google
++.notebooklm.google
++.notebooklm.google.com
++.jules.google.com
+daily-cloudcode-pa.googleapis.com
+cloudcode-pa.googleapis.com
+aicode.googleapis.com
+jetski-webchannel.googleapis.com
+play.googleapis.com
++.cloudcode-pa.googleapis.com
++.antigravity.google
++.run.app
+
+# === OpenAI / ChatGPT / Codex ===
++.openai.com
++.chatgpt.com
++.oaistatic.com
++.oaiusercontent.com
++.sora.com
+
+# === Anthropic / Claude ===
++.anthropic.com
++.claude.ai
++.claude.com
++.clau.de
+
+# === AI IDE / Coding Agents / 聚合与推理平台 ===
++.cursor.sh
++.cursor.com
++.cursor-cdn.com
++.windsurf.com
++.codeium.com
++.opencode.ai
++.usemagpie.ai
++.anyrouter.top
++.openrouter.ai
++.perplexity.ai
++.x.ai
++.grok.com
++.groq.com
++.mistral.ai
++.cohere.com
++.cohere.ai
++.together.ai
++.together.xyz
++.fireworks.ai
++.replicate.com
++.huggingface.co
++.hf.co
++.poe.com
++.meta.ai
++.metaaivm.com
++.muse.ai
++.kapa.ai
++.civitai.com
++.midjourney.com
++.suno.ai
++.suno.com
++.elevenlabs.io

@@ -1,0 +1,21 @@
+# 个人自定义代理补充（上游未覆盖或经常走兜底的小众外网站点）
+# 语法：+.example.com 匹配主域名及子域名；example.com 精确匹配
+
+# === 常用社区与工具 ===
++.discord.com
++.discordapp.com
++.discordapp.net
++.discord.gg
++.reddit.com
++.redd.it
++.x.com
++.twitter.com
++.twimg.com
++.t.co
++.notion.so
++.notion.site
++.figma.com
++.canva.com
++.tailscale.com
++.magicbean.dev
++.recomplauncher.com

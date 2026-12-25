@@ -1,0 +1,18 @@
+name: 校园网与教育内网直连
+desc: 强制校园网域名、教育网 (.edu.cn) 及常见私有内网网段直连，并排除 Fake-IP 拦截（适用于 FlClash Concord 模块热插拔）
+category: 分流直连
+
+dns:
+  fake-ip-filter:
+    - "+.tust.edu.cn"
+    - "+.edu.cn"
+    - "*.lan"
+    - "*.local"
+
+rules:
+  - DOMAIN-SUFFIX,tust.edu.cn,DIRECT
+  - DOMAIN-SUFFIX,edu.cn,DIRECT
+  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
+  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+  - IP-CIDR,100.64.0.0/10,DIRECT,no-resolve

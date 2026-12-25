@@ -1,0 +1,13 @@
+# 本地私有规则与敏感信息（严禁提交到公开仓库）
+rules/local-private.txt
+rules/*.local.txt
+*.secret.*
+*.private.*
+
+# 本地分析临时输出与缓存
+reports/
+.cache/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

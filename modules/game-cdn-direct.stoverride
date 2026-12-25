@@ -1,0 +1,24 @@
+name: Steam 与 Epic 下载 CDN 直连
+desc: 将 Steam / Epic / 战网国服高速下载 CDN 强制直连，节省 VPS 与机场流量（适用于 FlClash Concord 模块热插拔）
+category: 分流直连
+
+rules:
+  - DOMAIN-SUFFIX,steamcontent.com,DIRECT
+  - DOMAIN-SUFFIX,steamserver.net,DIRECT
+  - DOMAIN-SUFFIX,steamchina.com,DIRECT
+  - DOMAIN-SUFFIX,dl.steam.clngaa.com,DIRECT
+  - DOMAIN-SUFFIX,st.dl.pinyuncloud.com,DIRECT
+  - DOMAIN-SUFFIX,st.dl.eccdnx.com,DIRECT
+  - DOMAIN-SUFFIX,st.dl.bscstorage.net,DIRECT
+  - DOMAIN-SUFFIX,steampowered.com.8686c.com,DIRECT
+  - DOMAIN-SUFFIX,steamstatic.com.8686c.com,DIRECT
+  - DOMAIN-SUFFIX,steam.apac.qtlglb.com,DIRECT
+  - DOMAIN,xz.pphimalayanrt.com,DIRECT
+  - DOMAIN,steampipe.akamaized.net,DIRECT
+  - DOMAIN-SUFFIX,gdtstream.com,DIRECT
+  - DOMAIN-SUFFIX,sycontroller.com,DIRECT
+  - DOMAIN-SUFFIX,smogfly.com,DIRECT
+  - DOMAIN-SUFFIX,queniuqe.com,DIRECT
+  - DOMAIN,egdownload.fastly-edge.com,DIRECT
+  - DOMAIN-SUFFIX,blzstatic.cn,DIRECT
+  - DOMAIN-SUFFIX,battlenet.com.cn,DIRECT

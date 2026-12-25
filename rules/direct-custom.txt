@@ -1,0 +1,53 @@
+# 个人自定义直连规则（Mihomo / Concord domain text 格式）
+# 语法说明：
+#   +.example.com  -> 匹配 example.com 及所有子域名（等价 DOMAIN-SUFFIX）
+#   example.com    -> 仅精确匹配 example.com（等价 DOMAIN）
+# 本文件提交到仓库后，GitHub Actions 会自动编译为 dist/mrs/direct-custom.mrs
+
+# === 校园网与教育内网 ===
++.tust.edu.cn
++.edu.cn
+
+# === Steam / Epic 游戏下载 CDN（直连省流量、满速下载） ===
++.steamcontent.com
++.steamserver.net
++.steamchina.com
++.dl.steam.clngaa.com
++.st.dl.pinyuncloud.com
++.st.dl.eccdnx.com
++.st.dl.bscstorage.net
++.steampowered.com.8686c.com
++.steamstatic.com.8686c.com
++.steam.apac.qtlglb.com
+xz.pphimalayanrt.com
+steampipe.akamaized.net
++.gdtstream.com
++.sycontroller.com
++.smogfly.com
++.queniuqe.com
++.blzstatic.cn
++.battlenet.com.cn
+egdownload.fastly-edge.com
+
+# === 国内开发镜像与包管理加速 ===
++.npmmirror.com
++.registry.npmmirror.com
++.pypi.tuna.tsinghua.edu.cn
++.mirrors.tuna.tsinghua.edu.cn
++.mirrors.ustc.edu.cn
++.mirrors.aliyun.com
++.mirrors.cloud.tencent.com
++.mirrors.bfsu.edu.cn
++.mirrors.nju.edu.cn
+
+# === 国内视频/静态资源误走代理修正（基于实测流量日志） ===
++.bilivideo.com
++.hdslb.com
+upos-hz-mirrorakam.akamaized.net
++.vod-qcloud.com
++.hc-cdn.com
++.taprls.cn
++.kaspersky-labs.com
++.kaspersky.com
++.windowsupdate.com
+

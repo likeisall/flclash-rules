@@ -1,0 +1,17 @@
+# 去广告防误杀白名单（走 DIRECT，优先级高于 category-ads-all）
+# 注意：仅放确认应该直连且容易被广告规则误伤的域名；
+# 需要走代理的域名请直接放到 ai-custom.txt / dev-custom.txt / proxy-custom.txt（它们也在广告规则之前）
+
+# === Windows / Apple / 连通性检测 ===
+msftconnecttest.com
+msftncsi.com
++.msftconnecttest.com
++.msftncsi.com
+captive.apple.com
+
+# === 校园网与常用国内服务防误杀 ===
++.tust.edu.cn
++.bilibili.com
++.hdslb.com
++.kaspersky-labs.com
++.npmmirror.com

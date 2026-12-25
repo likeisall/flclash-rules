@@ -1,0 +1,60 @@
+# 开发者工具、代码托管、包仓库与云平台（走「💻 开发与谷歌」Smart 组）
+# 语法：+.example.com 匹配主域名及子域名；example.com 精确匹配
+
+# === GitHub 全家桶与 Release 资源 ===
++.github.com
++.githubusercontent.com
++.githubassets.com
++.github.io
++.github.dev
++.githubcopilot.com
++.ghcr.io
++.git-lfs.com
+
+# === Rust / Python / Node / .NET / Go / Docker 包管理 ===
++.rust-lang.org
++.crates.io
++.docs.rs
++.pypi.org
++.pythonhosted.org
++.npmjs.org
++.npmjs.com
++.yarnpkg.com
++.pnpm.io
++.nuget.org
++.golang.org
++.go.dev
++.pkg.go.dev
++.docker.com
++.docker.io
++.quay.io
++.gcr.io
++.k8s.io
++.brew.sh
+
+# === VS Code / JetBrains / 云平台与文档 ===
++.vscode-cdn.net
++.vscode-unpkg.net
++.vsassets.io
++.visualstudio.com
++.jetbrains.com
++.cloudflare.com
++.pages.dev
++.workers.dev
++.vercel.com
++.vercel.app
++.netlify.com
++.supabase.com
++.azure.com
++.awsstatic.com
++.api.aws
++.amazonaws.com
++.shields.io
++.stackoverflow.com
++.stackexchange.com
++.arxiv.org
++.semanticscholar.org
++.ieee.org
++.springer.com
++.sciencedirect.com
++.acm.org
