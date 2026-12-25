@@ -11,7 +11,7 @@ permissions:
 jobs:
   process-rule-issue:
     # 安全硬门禁：仅仓库所有者 (likeisall) 提交的 Issue 才允许自动修改规则
-    if: github.event.issue.user.login == github.repository_owner
+    if: github.event.issue.user.login == github.repository_owner || github.event.issue.user.login == 'meta-muse-ai[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
