@@ -1,0 +1,10 @@
++.bilibili.com
++.hdslb.com
++.kaspersky-labs.com
++.msftconnecttest.com
++.msftncsi.com
++.npmmirror.com
++.tust.edu.cn
+captive.apple.com
+msftconnecttest.com
+msftncsi.com

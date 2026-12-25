@@ -1,0 +1,17 @@
++.canva.com
++.discord.com
++.discord.gg
++.discordapp.com
++.discordapp.net
++.figma.com
++.magicbean.dev
++.notion.site
++.notion.so
++.recomplauncher.com
++.redd.it
++.reddit.com
++.t.co
++.tailscale.com
++.twimg.com
++.twitter.com
++.x.com
