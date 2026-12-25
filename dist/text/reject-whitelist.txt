@@ -6,5 +6,3 @@
 +.npmmirror.com
 +.tust.edu.cn
 captive.apple.com
-msftconnecttest.com
-msftncsi.com

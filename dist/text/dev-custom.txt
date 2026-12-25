@@ -29,7 +29,6 @@
 +.npmjs.org
 +.nuget.org
 +.pages.dev
-+.pkg.go.dev
 +.pnpm.io
 +.pypi.org
 +.pythonhosted.org
