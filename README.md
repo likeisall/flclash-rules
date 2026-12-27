@@ -11,7 +11,16 @@
 
 ---
 
-## 一、FlClash（Concord 内核）一键接入步骤
+## 一、核心设计：底层极致细，前台极致简
+
+FlClash 界面中**只露出 2 个真正节点池不同的策略组**，其余 `type: smart` 自动优选引擎与地区组均标记 `hidden: true` 在后台运行（点开可见组仍可随时手动切地区或单节点）：
+
+- **`🚀 智能代理`**：默认走隐藏的 `⚡ 自动优选`（合并 VLESS / Hy2 / Trojan / IPv4 / IPv6 在同一 Smart 池内，由 Concord 按每个网站实时学习最优协议与节点），统一承接 Play 商店/GMS、GitHub、Google、Steam/Epic 商店、YouTube、Telegram 及海外兜底。
+- **`🤖 AI 洁净`**：默认走隐藏的 `🤖 AI 自动`（严格排除香港 / 澳门 / 大陆 / 俄罗斯节点），专保 Gemini / Antigravity / OpenAI / Claude / Cursor 等零地区风控。
+
+---
+
+## 二、FlClash（Concord 内核）一键接入步骤
 
 1. **清空客户端 DNS / TUN 覆写（关键）**：
    进入 FlClash「网络 → 覆写项」，保持 **DNS** 与 **TUN** 覆写项为空，避免覆盖脚本防 DNS 泄露与 Google Play 远端解析策略。

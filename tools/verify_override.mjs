@@ -1,5 +1,5 @@
 /**
- * 实弹验证 override/flclash-concord.js 在多种真实订阅结构下的正确性
+ * 实弹验证 override/flclash-concord.js (v4 极致 2 组架构) 在多种真实订阅结构下的正确性
  * 运行: node tools/verify_override.mjs
  */
 
@@ -34,7 +34,19 @@ function validateOutput(label, out, { expectHasNonHk = true } = {}) {
   const groupNames = new Set(groups.map((g) => g.name));
   const builtIns = new Set(["DIRECT", "REJECT", "PASS"]);
 
-  // 1. 检查零空组、零悬空成员引用
+  // 1. 严格校验前台仅露出 2 个可见组，其余全部 hidden: true 的 smart 组
+  const visibleGroups = groups.filter((g) => !g.hidden);
+  assert.deepEqual(
+    Array.from(visibleGroups, (g) => g.name),
+    ["🚀 智能代理", "🤖 AI 洁净"],
+    `[${label}] 前台可见策略组必须严格仅为 2 个`
+  );
+  const hiddenGroups = groups.filter((g) => g.hidden);
+  for (const hg of hiddenGroups) {
+    assert.equal(hg.type, "smart", `[${label}] 隐藏后台组 "${hg.name}" 必须是 type: smart`);
+  }
+
+  // 2. 检查零空组、零悬空成员引用
   for (const g of groups) {
     assert.ok(
       Array.isArray(g.proxies) && g.proxies.length > 0,
@@ -48,7 +60,7 @@ function validateOutput(label, out, { expectHasNonHk = true } = {}) {
     }
   }
 
-  // 2. 检查所有 RULE-SET 和策略目标均存在
+  // 3. 检查所有 RULE-SET 和策略目标均存在
   for (const r of rules) {
     const parts = r.split(",");
     const type = parts[0];
@@ -69,31 +81,27 @@ function validateOutput(label, out, { expectHasNonHk = true } = {}) {
     }
   }
 
-  // 3. 验证核心 Smart 组类型与 AI 防香港风控约束
-  const smartGlobal = groups.find((g) => g.name === "⚡ 全局智能");
-  const smartAi = groups.find((g) => g.name === "🤖 AI 智能");
-  assert.equal(smartGlobal?.type, "smart", `[${label}] 全局智能组必须是 type: smart`);
-  assert.equal(smartAi?.type, "smart", `[${label}] AI 智能组必须是 type: smart`);
+  // 4. 验证核心 Smart 引擎与 AI 防香港约束
+  const smartGlobal = groups.find((g) => g.name === "⚡ 自动优选");
+  const smartAi = groups.find((g) => g.name === "🤖 AI 自动");
+  assert.equal(smartGlobal?.type, "smart", `[${label}] 自动优选组必须是 type: smart`);
+  assert.equal(smartAi?.type, "smart", `[${label}] AI 自动组必须是 type: smart`);
+  assert.equal(visibleGroups[0].proxies[0], "⚡ 自动优选", `[${label}] 智能代理默认首选必须是自动优选`);
+  assert.equal(visibleGroups[1].proxies[0], "🤖 AI 自动", `[${label}] AI 洁净默认首选必须是 AI 自动`);
 
   if (expectHasNonHk) {
     const hkInAi = smartAi.proxies.filter((n) => /香港|\bHK\b|🇭🇰/i.test(n));
-    assert.equal(hkInAi.length, 0, `[${label}] AI 智能组混入了香港节点: ${hkInAi.join(", ")}`);
+    assert.equal(hkInAi.length, 0, `[${label}] AI 自动池混入了香港节点: ${hkInAi.join(", ")}`);
   }
 
-  // 4. 验证 Google Play / Android GMS 防全局规则、游戏商店默认代理与 DNS 优先级
+  // 5. 验证 Google Play / Android GMS 防全局、商店走代理、下载 CDN 提前直连与 DNS 优先级
   assert.ok(
-    rules.includes("PROCESS-NAME,com.android.vending,💻 开发与谷歌"),
+    rules.includes("PROCESS-NAME,com.android.vending,🚀 智能代理"),
     `[${label}] 缺少 Android Play Store 包名直通规则`
   );
-  const gameGroup = groups.find((g) => g.name === "🎮 游戏平台");
-  assert.equal(
-    gameGroup?.proxies?.[0],
-    "⚡ 全局智能",
-    `[${label}] 游戏平台商店必须默认走代理(⚡ 全局智能)，下载 CDN 由 direct-custom 提前直连`
-  );
-  const playIdx = rules.indexOf("RULE-SET,custom_google_play,💻 开发与谷歌");
+  const playIdx = rules.indexOf("RULE-SET,custom_google_play,🚀 智能代理");
   const directIdx = rules.indexOf("RULE-SET,custom_direct,DIRECT");
-  const steamIdx = rules.indexOf("RULE-SET,steam,🎮 游戏平台");
+  const steamIdx = rules.indexOf("RULE-SET,steam,🚀 智能代理");
   const cnIdx = rules.indexOf("RULE-SET,cn_domain,DIRECT");
   const adsIdx = rules.indexOf("RULE-SET,ads,REJECT");
   assert.ok(
@@ -110,11 +118,11 @@ function validateOutput(label, out, { expectHasNonHk = true } = {}) {
   );
 
   console.log(
-    `PASS [${label}] proxies=${out.proxies.length}, groups=${groups.length}, providers=${Object.keys(providers).length}, rules=${rules.length}, aiPool=${smartAi.proxies.length}`
+    `PASS [${label}] proxies=${out.proxies.length}, visible=${visibleGroups.length}, hiddenSmart=${hiddenGroups.length}, rules=${rules.length}, aiPool=${smartAi.proxies.length}`
   );
 }
 
-// === Case 1: 典型多地区机场（含垃圾公告节点、旗帜地名错配、高倍率、重名） ===
+// === Case 1: 多地区机场（含垃圾节点、错配旗帜、高倍率、重名） ===
 const airportCase = runOverride({
   proxies: [
     { name: "剩余流量：59.93 GB", type: "ss", server: "1.1.1.1", port: 443 },
@@ -122,9 +130,9 @@ const airportCase = runOverride({
     { name: "放丢失官网:https://example.invalid", type: "ss", server: "1.1.1.1", port: 443 },
     { name: "建议：感到卡顿请切换到专线节点", type: "ss", server: "1.1.1.1", port: 443 },
     { name: "🇭🇰【亚洲】香港01丨直连", type: "vless", server: "hk1.invalid", port: 443 },
-    { name: "🇭🇰【亚洲】香港01丨直连", type: "vless", server: "hk1.invalid", port: 443 }, // duplicate
+    { name: "🇭🇰【亚洲】香港01丨直连", type: "vless", server: "hk1.invalid", port: 443 },
     { name: "🇸🇬【亚洲】新加坡01丨直连", type: "vless", server: "sg1.invalid", port: 443 },
-    { name: "🇯🇵【亚洲】新加坡02丨Trojan", type: "trojan", server: "sg2.invalid", port: 443 }, // flag mismatch!
+    { name: "🇯🇵【亚洲】新加坡02丨Trojan", type: "trojan", server: "sg2.invalid", port: 443 },
     { name: "🇯🇵【亚洲】日本01丨Vless", type: "vless", server: "jp1.invalid", port: 443 },
     { name: "🇰🇷【亚洲】韩国01三网优化 2x", type: "trojan", server: "kr1.invalid", port: 443 },
     { name: "🇺🇸【北美洲】美国01原生丨直连【2x】", type: "vless", server: "us1.invalid", port: 443 },
@@ -133,22 +141,13 @@ const airportCase = runOverride({
 });
 validateOutput("多地区机场", airportCase);
 assert.equal(airportCase.proxies.length, 7, "应过滤 4 个垃圾节点 + 1 个重名节点");
-const sgGroup1 = airportCase["proxy-groups"].find((g) => g.name === "🇸🇬 新加坡节点");
-assert.ok(
-  sgGroup1.proxies.includes("🇯🇵【亚洲】新加坡02丨Trojan"),
-  "旗帜错配节点应按中文地名正确归入新加坡组"
-);
-const dailySmart1 = airportCase["proxy-groups"].find((g) => g.name === "⚡ 全局智能");
-assert.ok(
-  !dailySmart1.proxies.includes("🇺🇸【北美洲】美国01原生丨直连【2x】"),
-  "日常智能组应优先排除 2x 高倍率节点"
-);
-assert.ok(
-  dailySmart1.proxies.includes("🇺🇸【北美洲】美国01丨V6【1x】"),
-  "日常智能组不应误伤 1x 节点"
-);
+const sgGroup1 = airportCase["proxy-groups"].find((g) => g.name === "🇸🇬 新加坡");
+assert.ok(sgGroup1.proxies.includes("🇯🇵【亚洲】新加坡02丨Trojan"), "错配旗帜节点应归入新加坡");
+const dailySmart1 = airportCase["proxy-groups"].find((g) => g.name === "⚡ 自动优选");
+assert.ok(!dailySmart1.proxies.includes("🇺🇸【北美洲】美国01原生丨直连【2x】"), "日常优选应排除 2x 节点");
+assert.ok(dailySmart1.proxies.includes("🇺🇸【北美洲】美国01丨V6【1x】"), "不应误伤 1x 节点");
 
-// === Case 2: 4 节点单地区自建 VPS（含 VLESS Reality + Hy2 + IPv6） ===
+// === Case 2: 4 节点单地区自建 VPS（仅日本 -> 不生成多余地区组） ===
 const smallVpsCase = runOverride({
   proxies: [
     { name: "JP-Azure-VLESS-IPv4", type: "vless", server: "a.invalid", port: 443, flow: "xtls-rprx-vision", "reality-opts": { "public-key": "test" } },
@@ -158,53 +157,28 @@ const smallVpsCase = runOverride({
   ],
 });
 validateOutput("4节点单地区VPS", smallVpsCase);
-assert.equal(smallVpsCase.ipv6, true, "顶层 ipv6 必须开启以支持 V6/IPv6 节点");
+assert.equal(smallVpsCase.ipv6, true, "顶层 ipv6 必须开启");
 const hy2Node = smallVpsCase.proxies.find((p) => p.name === "JP-Azure-Hy2-IPv4");
 assert.equal(hy2Node.udp, true, "hysteria2 节点应自动补全 udp: true");
-assert.equal(hy2Node.ports, "30000-30500", "hysteria2 端口跳跃字段必须完整保留");
-assert.ok(smallVpsCase["proxy-groups"].some((g) => g.name === "🛡️ TCP 稳态"), "混合协议应生成 TCP 稳态组");
-assert.ok(smallVpsCase["proxy-groups"].some((g) => g.name === "⚡ UDP 极速"), "混合协议应生成 UDP 极速组");
-assert.ok(smallVpsCase["proxy-groups"].some((g) => g.name === "🌐 IPv6 专线"), "含 IPv6 节点应生成 IPv6 专线组");
-assert.equal(
-  smallVpsCase["proxy-groups"].some((g) => g.name === "🇭🇰 香港节点"),
-  false,
-  "不存在的地区不应生成空策略组"
-);
+assert.equal(hy2Node.ports, "30000-30500", "ports 必须保留");
+assert.equal(smallVpsCase["proxy-groups"].length, 4, "单地区小 VPS 仅应有 2 可见组 + 2 隐藏引擎组，无冗余地区层");
 
-// === Case 3: 11 节点混合 VPS + 链式代理（保护 dialer-proxy & 按出口归类） ===
+// === Case 3: 混合 VPS + 链式代理（保护 dialer-proxy & 按出口归类） ===
 const chainVpsCase = runOverride({
   proxies: [
     { name: "JP-Azure-VLESS-IPv4", type: "vless", server: "a.invalid", port: 443 },
     { name: "JP-AWS-Hy2", type: "hysteria2", server: "b.invalid", port: 443 },
     { name: "SG-AWS-VLESS", type: "vless", server: "c.invalid", port: 443 },
-    {
-      name: "链式-AWS东京Hy2→新加坡",
-      type: "vless",
-      server: "d.invalid",
-      port: 443,
-      "dialer-proxy": "JP-AWS-Hy2",
-    },
-    {
-      name: "链式-失效前置→日本",
-      type: "vless",
-      server: "e.invalid",
-      port: 443,
-      "dialer-proxy": "不存在的节点",
-    },
+    { name: "链式-AWS东京Hy2→新加坡", type: "vless", server: "d.invalid", port: 443, "dialer-proxy": "JP-AWS-Hy2" },
+    { name: "链式-失效前置→日本", type: "vless", server: "e.invalid", port: 443, "dialer-proxy": "不存在的节点" },
   ],
 });
 validateOutput("链式代理VPS", chainVpsCase);
-const validChain = chainVpsCase.proxies.find((p) => p.name === "链式-AWS东京Hy2→新加坡");
-const brokenChain = chainVpsCase.proxies.find((p) => p.name === "链式-失效前置→日本");
-assert.equal(validChain["dialer-proxy"], "JP-AWS-Hy2", "有效链式代理的 dialer-proxy 必须保留");
-assert.equal(brokenChain["dialer-proxy"], undefined, "指向失效节点的 dialer-proxy 应自动清理");
-const sgGroup3 = chainVpsCase["proxy-groups"].find((g) => g.name === "🇸🇬 新加坡节点");
-assert.ok(
-  sgGroup3.proxies.includes("链式-AWS东京Hy2→新加坡"),
-  "链式代理应按出口(新加坡)而非入口(东京)归类"
-);
+assert.equal(chainVpsCase.proxies.find((p) => p.name === "链式-AWS东京Hy2→新加坡")["dialer-proxy"], "JP-AWS-Hy2");
+assert.equal(chainVpsCase.proxies.find((p) => p.name === "链式-失效前置→日本")["dialer-proxy"], undefined);
+assert.ok(chainVpsCase["proxy-groups"].find((g) => g.name === "🇸🇬 新加坡").proxies.includes("链式-AWS东京Hy2→新加坡"));
 
-// === Case 4: 全香港节点极端情况（不崩溃、AI 组自动回退） ===
+// === Case 4: 全香港节点极端情况 ===
 const hkOnlyCase = runOverride({
   proxies: [{ name: "HK-Only-01", type: "vless", server: "hk.invalid", port: 443 }],
 });
