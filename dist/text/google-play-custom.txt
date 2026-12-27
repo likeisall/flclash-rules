@@ -11,13 +11,13 @@
 +.clients3.google.com
 +.clients4.google.com
 +.connectivitycheck.android.com
-+.connectivitycheck.gstatic.com
 +.dl-ssl.google.com
 +.dl.google.com
 +.fcm.googleapis.com
 +.firebaseinstallations.googleapis.com
 +.googleapis.cn
 +.gstatic.cn
++.gstatic.com
 +.gvt1.com
 +.gvt2.com
 +.gvt3.com

@@ -43,3 +43,4 @@
 +.hcaptcha.com
 challenges.cloudflare.com
 
++.gstatic.com
