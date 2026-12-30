@@ -19,3 +19,8 @@
 +.tailscale.com
 +.magicbean.dev
 +.recomplauncher.com
++.mathworks.com
++.solidworks.com
++.epicgames.com
++.epicgames.dev
++.storage.googleapis.com

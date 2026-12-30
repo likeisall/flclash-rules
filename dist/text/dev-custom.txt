@@ -30,6 +30,7 @@
 +.nuget.org
 +.pages.dev
 +.pnpm.io
++.pub.dev
 +.pypi.org
 +.pythonhosted.org
 +.quay.io
